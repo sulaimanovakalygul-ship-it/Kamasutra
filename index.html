@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA | Электроэпиляция & Пирсинг</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://rawcdn.githack.com/mrdoob/three.js/r128/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://rawcdn.githack.com/mrdoob/three.js/r128/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://rawcdn.githack.com/mrdoob/three.js/r128/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://rawcdn.githack.com/mrdoob/three.js/r128/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://rawcdn.githack.com/mrdoob/three.js/r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://rawcdn.githack.com/mrdoob/three.js/r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1A1A1A;
+            color: #E0E0E0; 
+            overflow-x: hidden;
+            scroll-behavior: smooth; /* Плавный скролл */
+        }
+
+        #three-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .title-brand {
+            font-size: 6rem;
+            font-weight: 200;
+            letter-spacing: -3px;
+            line-height: 1;
+        }
+
+        .btn-sketch {
+            border: 2px solid #E0E0E0;
+            padding: 10px 24px;
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: transparent;
+            color: #E0E0E0;
+            transition: all 0.3s ease;
+            display: inline-block;
+            text-decoration: none;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .btn-sketch:hover {
+            background: #E0E0E0;
+            color: #1A1A1A;
+            transform: translateY(1px);
+        }
+
+        .text-tiny {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #999999;
+        }
+
+        .text-section-body {
+            color: #B0B0B0;
+        }
+
+        .service-card {
+            background-color: rgba(255, 255, 255, 0.05); 
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .content-container {
+            z-index: 10;
+            position: relative;
+        }
+        
+        /* Стили для вкладок */
+        .tab-btn {
+            padding: 8px 16px;
+            cursor: pointer;
+            color: #B0B0B0;
+            transition: color 0.2s, border-bottom 0.2s;
+            font-weight: 500;
+            margin-right: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.85rem;
+        }
+        .tab-btn:hover {
+            color: #E0E0E0;
+        }
+        /* ИЗМЕНЕНО: Серебряный цвет для активной вкладки */
+        .active-tab {
+            color: #E0E0E0; /* Серебряный цвет */
+            border-bottom: 2px solid #E0E0E0;
+            font-weight: 600;
+        }
+        .tab-content {
+            padding-top: 0.5rem;
+        }
+
+        /* Стили для LLM-блока */
+        .llm-input-area {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .llm-response {
+            background-color: rgba(136, 0, 255, 0.1); /* Фиолетовый фон */
+            border-left: 3px solid #8800FF;
+            padding: 1rem;
+            margin-top: 1rem;
+            border-radius: 4px;
+            color: #E0E0E0;
+            min-height: 50px;
+        }
+
+        /* Стили для таблицы прайса */
+        .price-table th, .price-table td {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .price-table th {
+            text-align: left;
+            font-weight: 600;
+            color: #E0E0E0;
+        }
+        .price-table td {
+            text-align: right;
+            color: #B0B0B0;
+            font-weight: 400;
+        }
+
+        @media (max-width: 768px) {
+            .title-brand {
+                font-size: 4rem;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen relative">
+    
+    <!-- 3D Canvas --><canvas id="three-canvas"></canvas>
+
+    <!-- 
+        ЭКРАН 1: ГЛАВНЫЙ "ВАУ" ЭКРАН 
+    --><section id="home" class="content-container min-h-screen flex flex-col items-center justify-center p-8 relative text-center">
+        <main class="w-full max-w-lg text-center">
+            <h1 class="title-brand">AURA</h1>
+            <p class="text-lg text-section-body -mt-2">Электроэпиляция & Пирсинг</p>
+            <a href="https://t.me/YOUR_USERNAME" target="_blank" class="btn-sketch mt-8">
+                Записаться в чат
+            </a>
+        </main>
+    </section>
+
+    <!-- 
+        ЭКРАН 2: СЕКЦИЯ УСЛУГИ 
+    --><section id="services" class="content-container w-full max-w-4xl mx-auto py-20 px-8">
+        <h2 class="text-5xl font-thin text-center mb-16" style="letter-spacing: -1px;">УСЛУГИ</h2>
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- 
+                КАРТОЧКА 1: Электроэпиляция 
+            -->
+            <div class="service-card p-8 rounded-lg shadow-xl">
+                <h3 class="text-2xl font-normal mb-4">Электроэпиляция</h3>
+                
+                <!-- Табы для EE -->
+                <div class="flex border-b border-gray-700 mb-4" role="tablist">
+                    <button data-target="description" data-service="ee" class="tab-btn active-tab">Описание</button>
+                    <button data-target="price" data-service="ee" class="tab-btn">Прайс-лист</button>
+                </div>
+
+                <!-- Контент: Описание -->
+                <div id="ee-description-content" class="tab-content">
+                    <p class="text-section-body leading-relaxed">
+                        Я специализируюсь на электроэпиляции — это единственный метод, который дарит вам *гарантированную* гладкость навсегда. Я использую современное оборудование и работаю максимально бережно, чтобы минимизировать дискомфорт. В отличие от других методов, мой подход эффективен для любых волос — светлых, пушковых и даже гормональных. Я лично контролирую весь процесс, обеспечивая абсолютную стерильность и заботу, чтобы ваш путь к идеальной коже был комфортным и завершился успехом.
+                    </p>
+                </div>
+
+                <!-- Контент: Прайс-лист EE (скрыт по умолчанию) -->
+                <div id="ee-price-content" class="tab-content hidden">
+                    <table class="w-full price-table">
+                        <thead>
+                            <tr>
+                                <th class="w-2/3">Услуга</th>
+                                <th class="w-1/3 text-right">Цена</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Электроэпиляция (1 минута)</td>
+                                <td>35 руб.</td>
+                            </tr>
+                            <tr>
+                                <td>Анестезия (крем, за зону)</td>
+                                <td>500 руб.</td>
+                            </tr>
+                            <tr>
+                                <td>Игла для процедуры (обязательно)</td>
+                                <td>500 руб.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="text-tiny mt-4 text-left">
+                        *Минимальное время процедуры 15 минут. Стоимость 1 часа работы — 2100 руб.
+                    </p>
+                </div>
+                
+                <!-- LLM Feature Integration: AURA Expert Q&A -->
+                <div class="llm-input-area">
+                    <h4 class="text-xl font-medium mb-3">Эксперт AURA: Вопросы об ЭЭ ✨</h4>
+                    <textarea id="ee-question" 
+                              class="w-full p-3 mb-3 rounded text-[#1A1A1A] bg-gray-200 focus:outline-none focus:ring-2 focus:ring-[#8800FF]" 
+                              rows="2" 
+                              placeholder="Спросите о подготовке, уходе после процедуры или противопоказаниях..."></textarea>
+                    
+                    <!-- Кнопка теперь использует btn-sketch -->
+                    <button id="ask-ee-btn" class="btn-sketch w-full mt-4 flex items-center justify-center">
+                        <span id="btn-text">Получить совет</span>
+                    </button>
+                    
+                    <div id="ee-response-area" class="llm-response hidden">
+                        <p id="ee-response-text"></p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 
+                КАРТОЧКА 2: Пирсинг 
+            -->
+            <div class="service-card p-8 rounded-lg shadow-xl">
+                <h3 class="text-2xl font-normal mb-4">Пирсинг</h3>
+                
+                <!-- Табы для Piercing -->
+                <div class="flex border-b border-gray-700 mb-4" role="tablist">
+                    <button data-target="description" data-service="piercing" class="tab-btn active-tab">Описание</button>
+                    <button data-target="price" data-service="piercing" class="tab-btn">Прайс-лист</button>
+                </div>
+
+                <!-- Контент: Описание -->
+                <div id="piercing-description-content" class="tab-content">
+                    <p class="text-section-body leading-relaxed">
+                        Я выполняю широкий спектр услуг пирсинга: от классических проколов мочки и хряща до сложных проектов. Мой главный приоритет — ваша безопасность. Я использую только стерильные инструменты, одноразовые расходники и гипоаллергенные украшения из титана ASTM F-136. Полное сопровождение и подробные инструкции по уходу, конечно, включены.
+                    </p>
+                </div>
+                
+                <!-- Контент: Прайс-лист Piercing (скрыт по умолчанию) -->
+                <div id="piercing-price-content" class="tab-content hidden">
+                    <table class="w-full price-table">
+                        <thead>
+                            <tr>
+                                <th class="w-2/3">Прокол</th>
+                                <th class="w-1/3 text-right">Цена (без украшения)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Мочка уха (один прокол)</td>
+                                <td>1500 руб.</td>
+                            </tr>
+                            <tr>
+                                <td>Хрящ (Helix, Tragus)</td>
+                                <td>2500 руб.</td>
+                            </tr>
+                            <tr>
+                                <td>Нос (Nostril)</td>
+                                <td>2000 руб.</td>
+                            </tr>
+                            <tr>
+                                <td>Септум/Брови/Язык</td>
+                                <td>3000 руб.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="text-tiny mt-4 text-left">
+                        *В стоимость включен прокол и первичный осмотр. Украшение приобретается отдельно.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- 
+        ЭКРАН 3: СЕКЦИЯ ЗАПИСИ (КОНТАКТЫ)
+    --><section id="contact" class="content-container w-full max-w-4xl mx-auto py-20 px-8 text-center">
+        <h2 class="text-5xl font-thin text-center mb-12" style="letter-spacing: -1px;">ЗАПИСЬ</h2>
+        
+        <!-- ДОБАВЛЕНИЕ ФОТОГРАФИИ МАСТЕРА -->
+        <div class="mb-10 flex justify-center">
+            <img src="https://cdn.syntx.ai/geminiflash/5069746049/9142377.png" 
+                 alt="Фотография мастера / основателя студии AURA"
+                 class="w-48 h-48 md:w-64 md:h-64 object-cover rounded-full border-4 border-gray-700 shadow-2xl transition-all duration-300 hover:scale-[1.02]">
+        </div>
+
+        <p class="text-lg text-section-body max-w-xl mx-auto mb-8 leading-relaxed">
+            Готовы? Напишите мне в чат для бесплатной консультации,
+            подбора удобного времени и обсуждения всех деталей.
+        </p>
+        <a href="https://t.me/YOUR_USERNAME" target="_blank" class="btn-sketch mt-8">
+            Начать чат
+        </a>
+    </section>
+
+    <!-- 
+        ФУТЕР (ПОДВАЛ)
+    --><footer class="content-container w-full text-center py-10">
+        <p class="text-tiny">&copy; 2025 AURA STUDIO. Все права защищены.</p>
+    </footer>
+
+    <!-- 
+        ПЛАВАЮЩАЯ КНОПКА ЧАТА
+    --><a href="https://t.me/YOUR_USERNAME" target="_blank" 
+       class="fixed bottom-6 right-6 bg-white text-[#1A1A1A] w-14 h-14 
+              rounded-full flex items-center justify-center 
+              shadow-xl transform transition-transform hover:scale-110 z-50"
+       aria-label="Написать в чат">
+        
+        <!-- Иконка чата (SVG) --><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-7 h-7">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-3.86 8.25-8.625 8.25a8.625 8.625 0 01-8.625-8.25m17.25 0c0-4.556-3.86-8.25-8.625-8.25A8.625 8.625 0 002.375 12m17.25 0h.008v.015h-.008V12z" />
+        </svg>
+    </a>
+
+
+    <script>
+        // LLM Constants
+        const apiKey = "";
+        const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=" + apiKey;
+        
+        // System instruction in Russian, making the model an expert.
+        const systemPrompt = "Вы — опытный и заботливый специалист по электроэпиляции из студии AURA. Ответьте на вопрос пользователя, используя дружелюбный, профессиональный и поддерживающий тон. Объясните сложные вещи простым языком. Ваши ответы должны быть короткими (не более 3-4 предложений). Если вопрос не связан с электроэпиляцией, пирсингом или уходом за кожей, вежливо откажите в ответе.";
+
+        // --- LLM API Helper Function with Exponential Backoff ---
+        async function fetchGeminiResponse(userQuery) {
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            const maxRetries = 3;
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        const result = await response.json();
+                        const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (text) {
+                            return text;
+                        } else {
+                            throw new Error("Не удалось извлечь текст ответа.");
+                        }
+                    } else {
+                        // Throw error to trigger retry logic
+                        throw new Error(`API error, status: ${response.status}`);
+                    }
+                } catch (error) {
+                    console.error(`Attempt ${attempt + 1} failed:`, error);
+                    if (attempt < maxRetries - 1) {
+                        const delay = Math.pow(2, attempt) * 1000; // Exponential backoff: 1s, 2s, 4s
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    } else {
+                        throw new Error("Произошла ошибка при получении ответа. Пожалуйста, попробуйте позже.");
+                    }
+                }
+            }
+        }
+
+        // --- Tabs Setup Function ---
+        function setupTabs() {
+            document.querySelectorAll('.tab-btn').forEach(button => {
+                button.addEventListener('click', () => {
+                    const service = button.getAttribute('data-service');
+                    const target = button.getAttribute('data-target');
+
+                    // 1. Reset buttons for this service
+                    document.querySelectorAll(`[data-service="${service}"]`).forEach(btn => btn.classList.remove('active-tab'));
+                    
+                    // 2. Hide all content for this service
+                    document.getElementById(`${service}-description-content`).classList.add('hidden');
+                    document.getElementById(`${service}-price-content`).classList.add('hidden');
+
+                    // 3. Activate the clicked tab and show relevant content
+                    button.classList.add('active-tab');
+                    document.getElementById(`${service}-${target}-content`).classList.remove('hidden');
+                });
+            });
+        }
+
+
+        // --- LLM Event Handler ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Setup LLM functionality
+            const askBtn = document.getElementById('ask-ee-btn');
+            const questionInput = document.getElementById('ee-question');
+            const responseArea = document.getElementById('ee-response-area');
+            const responseText = document.getElementById('ee-response-text');
+            const btnText = document.getElementById('btn-text');
+
+            if (askBtn) {
+                askBtn.addEventListener('click', async () => {
+                    const query = questionInput.value.trim();
+
+                    if (query.length < 5) {
+                        responseText.textContent = "Пожалуйста, введите более подробный вопрос (минимум 5 символов).";
+                        responseArea.classList.remove('hidden');
+                        return;
+                    }
+
+                    // Set loading state
+                    btnText.textContent = "Думаю...";
+                    askBtn.disabled = true;
+                    responseArea.classList.remove('hidden');
+                    responseText.textContent = "Загрузка ответа...";
+
+                    try {
+                        const answer = await fetchGeminiResponse(query);
+                        responseText.textContent = answer;
+                    } catch (error) {
+                        responseText.textContent = error.message;
+                        console.error("Critical LLM error:", error);
+                    } finally {
+                        // Reset state
+                        btnText.textContent = "Получить совет";
+                        askBtn.disabled = false;
+                    }
+                });
+            }
+            
+            // Setup tab functionality
+            setupTabs();
+        });
+
+
+        // --- 3D ИНИЦИАЛИЗАЦИЯ (THREE.JS) и АНИМАЦИЯ ---
+        window.onload = function() {
+            const canvas = document.getElementById('three-canvas');
+            const sizes = { width: window.innerWidth, height: window.innerHeight };
+
+            // Сцена
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x080808); 
+
+            // Загрузка Environment Map 
+            const cubeTextureLoader = new THREE.CubeTextureLoader();
+            const environmentMap = cubeTextureLoader.load([
+                'https://threejs.org/examples/textures/cube/Bridge2/posx.jpg',
+                'https://threejs.org/examples/textures/cube/Bridge2/negx.jpg',
+                'https://threejs.org/examples/textures/cube/Bridge2/posy.jpg',
+                'https://threejs.org/examples/textures/cube/Bridge2/negy.jpg',
+                'https://threejs.org/examples/textures/cube/Bridge2/posz.jpg',
+                'https://threejs.org/examples/textures/cube/Bridge2/negz.jpg'
+            ]);
+            scene.environment = environmentMap;
+
+            // Камера
+            const camera = new THREE.PerspectiveCamera(75, sizes.width / sizes.height, 0.1, 1000);
+            camera.position.z = 5;
+            scene.add(camera);
+
+            // Рендерер
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(sizes.width, sizes.height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // --- КОМПОЗИТОР ДЛЯ BLOOM ЭФФЕКТА ---
+            const renderScene = new THREE.RenderPass(scene, camera);
+            const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(sizes.width, sizes.height), 1.5, 0.4, 0.85); // Интенсивность, радиус, порог
+            bloomPass.threshold = 0; // Начинаем светиться сразу
+            bloomPass.strength = 1.2; // Сила свечения
+            bloomPass.radius = 0.5; // Радиус свечения
+
+            const composer = new THREE.EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+
+            // --- ОБЪЕКТ: ВЫТЯНУТАЯ ЧЕТЫРЕХУГОЛЬНАЯ ЗВЕЗДА (СЕРЕБРО) ---
+            const shape = new THREE.Shape();
+            const outerRadius = 1.5;
+            const innerRadius = 0.5;
+            const bottomElongation = 1.0; 
+
+            const points = [
+                new THREE.Vector2(0, outerRadius),
+                new THREE.Vector2(innerRadius / 2, innerRadius),
+                new THREE.Vector2(outerRadius, 0),
+                new THREE.Vector2(innerRadius, -innerRadius / 2),
+                new THREE.Vector2(0, -outerRadius - bottomElongation), 
+                new THREE.Vector2(-innerRadius, -innerRadius / 2),
+                new THREE.Vector2(-outerRadius, 0),
+                new THREE.Vector2(-innerRadius / 2, innerRadius)
+            ];
+
+            shape.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                shape.lineTo(points[i].x, points[i].y);
+            }
+            shape.lineTo(points[0].x, points[0].y); 
+
+            const extrudeSettings = {
+                depth: 0.2, 
+                bevelEnabled: true,
+                bevelSegments: 4,
+                steps: 1,
+                bevelSize: 0.1,
+                bevelThickness: 0.1
+            };
+
+            const starGeometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+
+            const starMaterial = new THREE.MeshPhysicalMaterial({
+                color: 0xFFFFFF, 
+                metalness: 1.0,  
+                roughness: 0.05, 
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.05,
+                envMap: environmentMap, 
+                envMapIntensity: 1.0, 
+            });
+            const star = new THREE.Mesh(starGeometry, starMaterial);
+            
+            star.rotation.x = Math.PI / 2; 
+            star.position.z = 0; 
+            star.scale.set(0.7, 0.7, 0.7); 
+            
+            scene.add(star);
+
+
+            // --- ОБЪЕКТ: СИСТЕМА ЧАСТИЦ (ФОН) ---
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 700; 
+            const posArray = new Float32Array(particlesCount * 3); 
+            const originalPositions = []; // Для сохранения начальных позиций частиц
+
+            for (let i = 0; i < particlesCount * 3; i++) {
+                const x = (Math.random() - 0.5) * 20; 
+                const y = (Math.random() - 0.5) * 20;
+                const z = (Math.random() - 0.5) * 20;
+                posArray[i] = x;
+                posArray[i+1] = y;
+                posArray[i+2] = z;
+                originalPositions.push(new THREE.Vector3(x, y, z));
+            }
+
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.05,
+                sizeAttenuation: true,
+                color: 0xffffff, 
+                blending: THREE.AdditiveBlending, 
+                transparent: true,
+                opacity: 0.9 
+            });
+
+            const particles = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particles);
+
+            // --- СВЕТ ---
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.9); 
+            scene.add(ambientLight);
+
+            const pointLight = new THREE.PointLight(0xffffff, 100); 
+            pointLight.position.set(5, 5, 5);
+            scene.add(pointLight);
+
+            const secondaryLight = new THREE.PointLight(0xffffff, 50); 
+            secondaryLight.position.set(-5, -5, -5);
+            scene.add(secondaryLight);
+
+            // --- ИНТЕРАКТИВНОСТЬ И АНИМАЦИЯ ---
+
+            let mouseX = 0;
+            let mouseY = 0;
+            let targetMouseX = 0;
+            let targetMouseY = 0;
+            let titleElement = document.querySelector('.title-brand');
+            let isTitleHovered = false;
+
+            // Наблюдение за заголовком для эффекта "магнетизма"
+            if (titleElement) {
+                titleElement.addEventListener('mouseenter', () => isTitleHovered = true);
+                titleElement.addEventListener('mouseleave', () => isTitleHovered = false);
+            }
+
+            window.addEventListener('resize', () => {
+                sizes.width = window.innerWidth;
+                sizes.height = window.innerHeight;
+
+                camera.aspect = sizes.width / sizes.height;
+                camera.updateProjectionMatrix();
+
+                renderer.setSize(sizes.width, sizes.height);
+                composer.setSize(sizes.width, sizes.height); // Обновляем размер композитора
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                // Нормализованные координаты мыши от -1 до 1
+                targetMouseX = (e.clientX / sizes.width - 0.5) * 2;
+                targetMouseY = (e.clientY / sizes.height - 0.5) * 2;
+                
+                // Эффект магнетизма на тексте (реализуем здесь)
+                if (isTitleHovered && titleElement) {
+                    const rect = titleElement.getBoundingClientRect();
+                    const centerX = rect.left + rect.width / 2;
+                    const centerY = rect.top + rect.height / 2;
+                    
+                    const dx = e.clientX - centerX;
+                    const dy = e.clientY - centerY;
+                    
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const maxDistance = 150; // Радиус действия
+                    
+                    if (distance < maxDistance) {
+                        const influence = (maxDistance - distance) / maxDistance;
+                        const moveX = (dx / distance) * 20 * influence; // 20px максимальное смещение
+                        const moveY = (dy / distance) * 20 * influence;
+
+                        titleElement.style.transform = `translate(${moveX}px, ${moveY}px)`;
+                        titleElement.style.transition = 'transform 0.1s ease-out'; // Плавное движение текста
+                    } else {
+                        titleElement.style.transform = 'translate(0, 0)';
+                    }
+                }
+            });
+
+            // Сброс трансформации текста при уходе курсора с документа
+            document.addEventListener('mouseout', () => {
+                 if (titleElement) {
+                     titleElement.style.transform = 'translate(0, 0)';
+                 }
+            });
+
+
+            const clock = new THREE.Clock();
+            const animate = () => {
+                const elapsedTime = clock.getElapsedTime();
+
+                // Плавное следование мыши
+                mouseX += (targetMouseX - mouseX) * 0.1;
+                mouseY += (targetMouseY - mouseY) * 0.1;
+
+                // 1. Вращение центральной звезды и слежение за мышью
+                star.rotation.z = elapsedTime * 0.1; 
+                star.rotation.y = elapsedTime * 0.05 + mouseX * 0.5; // Звезда чуть больше реагирует на мышь
+                star.rotation.x += (-mouseY * 0.05 - star.rotation.x) * 0.05;
+
+                // 3. Динамическое движение частиц за мышью (эффект вихря)
+                for (let i = 0; i < particlesCount; i++) {
+                    const i3 = i * 3;
+                    const originalPos = originalPositions[i];
+                    
+                    let x = originalPos.x;
+                    let y = originalPos.y;
+                    let z = originalPos.z;
+
+                    // Расстояние от частицы до курсора мыши (в 3D пространстве)
+                    const distToMouse = Math.sqrt(
+                        Math.pow(x - mouseX * 5, 2) + 
+                        Math.pow(y - mouseY * 5, 2)
+                    );
+                    
+                    // Эффект "вихря" или "отталкивания"
+                    const effectStrength = Math.max(0, 1 - distToMouse / 5); // Максимум в центре, уменьшается к краям
+                    
+                    // Небольшое смещение по Z и вращение
+                    x += Math.sin(elapsedTime + originalPos.y * 0.5) * 0.1 * effectStrength;
+                    y += Math.cos(elapsedTime + originalPos.x * 0.5) * 0.1 * effectStrength;
+                    z += Math.sin(elapsedTime * 0.5 + originalPos.z * 0.2) * 0.1 * effectStrength;
+
+                    // Дополнительный эффект притяжения/отталкивания к центру мыши
+                    x += (mouseX * 5 - x) * 0.005 * effectStrength; 
+                    y += (mouseY * 5 - y) * 0.005 * effectStrength; 
+
+                    particlesGeometry.attributes.position.array[i3] = x;
+                    particlesGeometry.attributes.position.array[i3 + 1] = y;
+                    particlesGeometry.attributes.position.array[i3 + 2] = z;
+                }
+                particlesGeometry.attributes.position.needsUpdate = true; // Важно обновить геометрию
+
+                // Вращение всей системы частиц
+                particles.rotation.y = elapsedTime * 0.02;
+
+                // Рендеринг сцены с Bloom эффектом
+                composer.render();
+
+                window.requestAnimationFrame(animate);
+            };
+
+            animate();
+
+            // --- ДОБАВЛЕНИЕ ЭФФЕКТОВ НА КАРТОЧКИ УСЛУГ И КНОПКИ ---
+
+            // Эффект "Глитч" на кнопках
+            document.querySelectorAll('.btn-sketch').forEach(button => {
+                let originalText = button.textContent;
+                button.addEventListener('mouseenter', () => {
+                    let iterations = 0;
+                    const maxIterations = 5;
+                    const glitchInterval = setInterval(() => {
+                        button.textContent = generateGlitch(originalText);
+                        iterations++;
+                        if (iterations >= maxIterations) {
+                            clearInterval(glitchInterval);
+                            button.textContent = originalText;
+                        }
+                    }, 50);
+                });
+                button.addEventListener('mouseleave', () => {
+                    button.textContent = originalText;
+                });
+            });
+
+            function generateGlitch(text) {
+                let result = '';
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=';
+                for (let i = 0; i < text.length; i++) {
+                    if (Math.random() < 0.2) { // 20% шанс заменить символ
+                        result += chars.charAt(Math.floor(Math.random() * chars.length));
+                    } else {
+                        result += text[i];
+                    }
+                }
+                return result;
+            }
+
+            // Эффект "Поглощения Света" на карточках
+            document.querySelectorAll('.service-card').forEach(card => {
+                card.addEventListener('mouseenter', () => {
+                    card.style.transition = 'all 0.3s ease-out';
+                    card.style.backgroundColor = 'rgba(255, 255, 255, 0.1)'; 
+                    card.style.borderColor = '#8800FF'; 
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+                    card.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                });
+            });
+
+            // --- Скролл-Трансформация (Звезда становится логотипом) ---
+            const starGroup = new THREE.Group();
+            starGroup.add(star);
+            // aura больше не добавляется
+            scene.add(starGroup); 
+            
+            // Удаляем star и aura из scene, добавляем в starGroup, а starGroup в scene
+            scene.remove(star);
+            
+            star.position.set(0, 0, 0); // Позиция внутри группы
+
+            function handleScroll() {
+                const scrollY = window.scrollY;
+                const threshold = window.innerHeight * 0.5; // Начинаем трансформацию после прокрутки 50% экрана
+                
+                let progress = Math.min(1, scrollY / threshold);
+
+                // 1. Позиция (Перемещаем вверх и влево)
+                const targetX = -3.5;
+                const targetY = 3.5;
+                const targetZ = -5; // Уменьшаем Z, чтобы звезда стала меньше
+
+                starGroup.position.x = THREE.MathUtils.lerp(0, targetX, progress);
+                starGroup.position.y = THREE.MathUtils.lerp(0, targetY, progress);
+                starGroup.position.z = THREE.MathUtils.lerp(0, targetZ, progress);
+                
+                // 2. Масштаб (Уменьшаем звезду)
+                const targetScale = 0.2;
+                const currentScale = THREE.MathUtils.lerp(0.7, targetScale, progress);
+                starGroup.scale.set(currentScale, currentScale, currentScale);
+
+                // 3. Уменьшаем силу свечения, чтобы не отвлекало
+                bloomPass.strength = THREE.MathUtils.lerp(1.2, 0.5, progress);
+                bloomPass.threshold = THREE.MathUtils.lerp(0, 0.5, progress); 
+            }
+
+            window.addEventListener('scroll', handleScroll);
+            handleScroll(); // Вызываем при загрузке для корректного отображения, если страница уже прокручена.
+
+        };
+    </script>
+
+</body>
+</html>
